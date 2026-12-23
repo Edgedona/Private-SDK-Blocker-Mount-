@@ -153,22 +153,7 @@ su -c 'cat /data/adb/psb_mount/state/targets.tsv'
 - 在 Magisk/KernelSU/APatch 管理器中移除模块：`uninstall.sh` 会先执行 `restore.sh`，成功则删除 `/data/adb/psb_mount`；
 - 若管理器没有执行 `uninstall.sh`，移除模块后重启即可（mount namespace 随进程重建，bind mount 自动消失）；应用原始数据从未被移动，无需恢复；
 - 只希望临时停止拦截：把配置行改为 `0`（或删除启用行）后运行 `apply.sh`；或直接运行 `restore.sh`。
-
-**不要同时启用 Force System WebView（FSW）模块对同一批目录进行处理**：两个模块都可能操作相同的应用目录/挂载点，先卸载或停用其中一个，并确认原数据已恢复。若 FSW 已经把原目录 mv 到备份，本模块无法代替它还原；请先用 FSW 的还原流程恢复原目录。
-
-## 与 Force System WebView、LSPosed 的对比
-
-| 维度 | 本模块 `psb_mount` | Force System WebView v3.09（第三方） |
-| --- | --- | --- |
-| 核心机制 | `nsenter` 进入应用所在 zygote/usap 命名空间，对目标目录 bind mount 空目录/tmpfs | 采用 mv 到备份并用占位物替换的路线（具体以该版本脚本为准） |
-| 原始数据 | 一个字节都不动；umount 即恢复 | 可能移动原目录，依赖备份和其还原流程 |
-| 应用看到的目标 | 正常空目录或空文件；可 stat，不可写 | 不同版本可能留下非目录占位或需要重启重建 |
-| 全局设置 | 不改 `webview_provider`，不影响其他应用 | 面向单应用强制系统 WebView，具体实现随版本变化 |
-| 配置粒度 | 按包名 + 相对目录 + 模式，逐项启用 | 以模块自己的配置/应用列表为准 |
-| 适用场景 | 需要保留原数据、希望可逆地屏蔽私有 SDK 目录 | 希望直接替换应用使用的 WebView |
-
-关于 LSPosed：纯 Java 的 Xposed 模块无法可靠地阻止 native 层加载私有 WebView 内核（`dlopen`/classloader 之外的原生库加载），要做只能在目标进程里做 native hook 或注入，复杂度和兼容性风险都更高。本模块选择文件系统挂载这一可逆、非注入的路线，不实现 Java Hook。
-
+- 
 ## 已知限制与风险
 
 - 只在 user 0 的 `/data/user/0` 生效；工作资料、多用户、应用双开目录不处理；
@@ -182,34 +167,11 @@ su -c 'cat /data/adb/psb_mount/state/targets.tsv'
 - WebUI 依赖 KernelSU WebUI bridge（`window.ksu.exec`）；其他管理器若不提供该桥，请使用 shell 命令；
 - 已在本机 Android 15 / KernelSU 3.2.5 测试环境验证挂载与 WebUI；其他 ROM 上仍建议先小范围测试。
 
-## 开发与测试
-
-```powershell
-# 运行主机侧逻辑测试（假命名空间/假挂载后端，不触碰真实设备）
-sh private-sdk-blocker/tests/test_logic.sh
-
-# 构建模块 zip（输出到 private-sdk-blocker/dist/）
-pwsh -File private-sdk-blocker/tools/build.ps1
-```
-
-当前构建：
-
-```text
-dist/psb_mount-v0.3.1.zip
-size   : 39855 bytes
-sha256 : 0567e01c116dc412e23156fbdcc0eb857cf7b1b943399ba8eab116b2dbd5b62f
-```
-
-主机测试 `128 passed, 0 failed`（覆盖配置解析、重复项、无效包名/模式/路径、符号链接、系统 uid 跳过、挂载/卸载、幂等 apply、部分禁用、created 占位清理、模式切换、dry-run、文件目标、占位目录、无命名空间报错、restore，以及预设清单/一键添加、同包多目录聚合与编辑）。
-
 ### 文件结构
 
 ```text
 private-sdk-blocker/
 ├── README.md
-├── docs/webui.png            # WebUI 总览截图（测试机）
-├── docs/webui-icons.png      # 应用选择器截图：图标 + 包名
-├── docs/webui-presets.png    # 预设应用清单截图
 ├── module/
 │   ├── module.prop
 │   ├── customize.sh
@@ -223,7 +185,4 @@ private-sdk-blocker/
 │   ├── webroot/               # index.html / styles.css / app.js
 │   ├── config.example.conf
 │   └── META-INF/com/google/android/{update-binary,updater-script}
-├── tests/test_logic.sh
-├── tools/build.ps1
-└── dist/psb_mount-v0.3.1.zip
 ```

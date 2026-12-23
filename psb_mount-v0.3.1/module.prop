@@ -1,6 +1,0 @@
-id=psb_mount
-name=Private SDK Blocker (Mount)
-version=v0.3.1
-versionCode=5
-author=local-build
-description=Block private SDK/WebView directories with bind mounts; no app data is moved or copied.

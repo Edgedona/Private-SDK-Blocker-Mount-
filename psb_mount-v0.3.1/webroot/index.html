@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>Private SDK Blocker</title>
+    <link rel="stylesheet" href="internal/colors.css">
+    <link rel="stylesheet" href="internal/insets.css">
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+    <header class="topbar">
+        <div class="title-wrap">
+            <div class="eyebrow">KernelSU WebUI</div>
+            <h1>Private SDK Blocker</h1>
+            <div class="sub">挂载式私有 SDK / WebView 目录拦截</div>
+        </div>
+        <span id="bridgeBadge" class="badge warn">连接中</span>
+    </header>
+
+    <div id="bridgeBanner" class="banner hidden"></div>
+
+    <nav class="tabs" aria-label="功能导航">
+        <button type="button" class="tab active" data-tab="dash">总览</button>
+        <button type="button" class="tab" data-tab="targets">目标</button>
+        <button type="button" class="tab" data-tab="presets">预设</button>
+        <button type="button" class="tab" data-tab="scan">扫描</button>
+        <button type="button" class="tab" data-tab="logs">日志</button>
+        <button type="button" class="tab" data-tab="doctor">诊断</button>
+    </nav>
+
+    <main>
+        <section id="tab-dash" class="panel active">
+            <div class="grid stats">
+                <div class="card stat">
+                    <div class="label">命名空间</div>
+                    <div id="statNs" class="value">—</div>
+                    <div id="statNsDetail" class="hint"></div>
+                </div>
+                <div class="card stat">
+                    <div class="label">启用目标</div>
+                    <div id="statEnabled" class="value">—</div>
+                    <div class="hint">配置中 enabled=1</div>
+                </div>
+                <div class="card stat">
+                    <div class="label">状态记录</div>
+                    <div id="statState" class="value">—</div>
+                    <div class="hint">state/targets.tsv</div>
+                </div>
+                <div class="card stat">
+                    <div class="label">已挂载目标</div>
+                    <div id="statMounted" class="value">—</div>
+                    <div class="hint">按命名空间计数</div>
+                </div>
+            </div>
+
+            <div id="dashAlert" class="banner warn hidden"></div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2>快捷操作</h2>
+                    <button type="button" id="btnRefresh" class="btn ghost">刷新</button>
+                </div>
+                <div class="actions">
+                    <button type="button" id="btnApply" class="btn primary">应用配置</button>
+                    <button type="button" id="btnDry" class="btn">预演</button>
+                    <button type="button" id="btnRestore" class="btn danger">恢复挂载</button>
+                </div>
+                <p class="hint">应用时会对受影响的应用执行 force-stop；恢复会卸载所有挂载，并在目录为空时清理本模块创建的占位目录。</p>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2>当前状态</h2>
+                </div>
+                <div id="dashStatus" class="list">加载中…</div>
+            </div>
+        </section>
+
+        <section id="tab-targets" class="panel">
+            <div class="card">
+                <div class="card-head">
+                    <h2>添加目标</h2>
+                </div>
+                <div class="field-row">
+                    <div class="field grow app-field">
+                        <span>应用</span>
+                        <input id="appSelect" type="hidden" value="">
+                        <button type="button" id="appSelectButton" class="app-select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="appOptions">
+                            <span id="appSelectIcon" class="app-select-icon" aria-hidden="true"></span>
+                            <span id="appSelectLabel" class="app-select-label placeholder">选择应用…</span>
+                            <span class="app-select-caret" aria-hidden="true">▾</span>
+                        </button>
+                        <div id="appDropdown" class="app-dropdown hidden">
+                            <input id="appFilter" class="app-filter" type="text" inputmode="search" autocomplete="off" spellcheck="false" placeholder="搜索包名" aria-label="搜索应用包名">
+                            <div id="appOptions" class="app-options" role="listbox" aria-label="选择应用"></div>
+                        </div>
+                    </div>
+                    <button type="button" id="btnReloadApps" class="btn ghost">刷新应用</button>
+                </div>
+                <div class="field-row">
+                    <label class="field grow">相对目录
+                        <input id="relInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="app_x5webview 或 files/tbs">
+                    </label>
+                    <button type="button" id="btnBrowse" class="btn">浏览目录</button>
+                </div>
+                <div class="field-row">
+                    <label class="field">模式
+                        <select id="modeSelect">
+                            <option value="empty">empty（空目录/空文件）</option>
+                            <option value="tmpfs">tmpfs（64K 只读）</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btnAddTarget" class="btn primary">添加目标</button>
+                </div>
+                <p class="hint">目录相对 <code>/data/user/0/&lt;包名&gt;/</code>；不要启用 <code>app_webview</code>。添加后需要再点“应用配置”才会挂载。</p>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2>已配置目标</h2>
+                    <span id="targetCount" class="hint"></span>
+                </div>
+                <div id="targetList" class="list">加载中…</div>
+                <p class="hint">同一配置行中的多个目录共享开关和模式；点击目录标签上的 × 可单独移除。</p>
+            </div>
+        </section>
+
+        <section id="tab-presets" class="panel">
+            <div class="card">
+                <div class="card-head">
+                    <h2>预设应用清单</h2>
+                    <button type="button" id="btnPresetsReload" class="btn ghost">刷新预设</button>
+                </div>
+                <p class="hint">预设来自常见应用的已知私有 WebView / SDK 目录，仅显示本机实际安装的应用；一键添加只会写入本机实际存在的目录，不会自动执行挂载。</p>
+                <label class="preset-toggle">
+                    <input type="checkbox" id="presetShowAll">
+                    <span>显示未安装的预设</span>
+                </label>
+                <div id="presetSummary" class="meta"></div>
+                <div id="presetList" class="list">尚未读取预设清单</div>
+            </div>
+        </section>
+
+        <section id="tab-scan" class="panel">
+            <div class="card">
+                <div class="card-head">
+                    <h2>候选目录扫描</h2>
+                    <button type="button" id="btnScan" class="btn">开始扫描</button>
+                </div>
+                <p class="hint">扫描 <code>/data/user/0</code> 下已知的私有 WebView / SDK 目录名。扫描为空并不表示没有目标，可在“目标”页手动添加或通过目录浏览选择。</p>
+                <div id="scanList" class="list">尚未扫描</div>
+            </div>
+        </section>
+
+        <section id="tab-logs" class="panel">
+            <div class="card">
+                <div class="card-head">
+                    <h2>apply.log</h2>
+                    <button type="button" id="btnLoadLog" class="btn ghost">刷新日志</button>
+                </div>
+                <pre id="logView" class="log">加载中…</pre>
+            </div>
+        </section>
+
+        <section id="tab-doctor" class="panel">
+            <div class="card">
+                <div class="card-head">
+                    <h2>环境诊断</h2>
+                    <button type="button" id="btnDoctor" class="btn">运行 doctor</button>
+                </div>
+                <pre id="doctorView" class="log">点击运行</pre>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2>验证应用</h2>
+                </div>
+                <div class="field-row">
+                    <label class="field grow">包名
+                        <input id="verifyPkg" type="text" autocomplete="off" spellcheck="false" placeholder="com.example.app">
+                    </label>
+                    <button type="button" id="btnVerify" class="btn">验证 maps</button>
+                </div>
+                <p class="hint">请先启动应用并让 WebView 初始化，再运行验证；结果来自进程的 <code>/proc/&lt;pid&gt;/maps</code>。</p>
+                <pre id="verifyView" class="log">尚未验证</pre>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2>模块信息</h2>
+                </div>
+                <dl id="moduleInfo" class="info"></dl>
+            </div>
+        </section>
+    </main>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-card small">
+        <h2 id="confirmTitle">确认</h2>
+        <p id="confirmText"></p>
+        <div class="modal-actions">
+            <button type="button" id="confirmCancel" class="btn">取消</button>
+            <button type="button" id="confirmOk" class="btn danger">确认</button>
+        </div>
+    </div>
+</div>
+
+<div id="pickerModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="modal-card">
+        <div class="modal-head">
+            <h2 id="pickerTitle">选择目录</h2>
+            <button type="button" id="pickerClose" class="btn ghost">关闭</button>
+        </div>
+        <div class="picker-meta">
+            <span id="pickerPkg"></span>
+            <code id="pickerPath">/</code>
+        </div>
+        <div class="picker-actions">
+            <button type="button" id="pickerUp" class="btn">上一级</button>
+            <button type="button" id="pickerChoose" class="btn primary">选择当前目录</button>
+        </div>
+        <div id="pickerList" class="picker-list"></div>
+    </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

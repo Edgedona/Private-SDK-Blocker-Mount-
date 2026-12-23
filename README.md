@@ -2,10 +2,6 @@
 
 一个 Magisk / KernelSU / APatch 模块：用 **bind mount / tmpfs** 在应用所在 zygote/usap 的 mount namespace 中覆盖指定目录（或文件），让应用看不到腾讯 X5/TBS、UC/U4、字节等内置私有 WebView/SDK 的数据目录，从而尽量回落到系统 WebView。**不移动、不复制、不删除应用原始数据**；禁用或卸载时只做 umount，原目录立即恢复原样。
 
-> 当前版本：`v0.3.1`（模块 id：`psb_mount`）
->
-> 验证状态：在本地 Android 15 / KernelSU 3.2.5 测试环境完成了真实挂载验证：`empty`、`tmpfs`、文件目标、自动创建占位目录、`restore`，以及 KernelSU WebUI 页面与桥接均通过。`v0.3.0` 增加了 WebUI 预设页、应用列表分页/懒加载图标与命令性能优化；`v0.3.1` 修复了预设页添加后其他按钮变灰的问题，并把目标页、扫描页按应用合并显示图标与目录。主机侧逻辑测试 `128 passed, 0 failed`。不同的厂商 ROM / SELinux 策略仍可能有差异，见「已知限制」。
-
 ## 它做什么，不做什么
 
 **做：**
